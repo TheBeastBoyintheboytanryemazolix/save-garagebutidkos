@@ -1,0 +1,29 @@
+name: Build iOS IPA
+on: [push, workflow_dispatch]
+jobs:
+  build:
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v7
+      - run: brew install xcodegen
+      - name: Get Python and bundle the engine
+        run: |
+          cd ios
+          curl -fL https://github.com/beeware/Python-Apple-support/releases/download/3.14-b14/Python-3.14-iOS-support.b14.tar.gz | tar xz
+          mkdir app
+          cp -R ../engine ../vendor ../ui ../assets ../LICENSE ../NOTICE shim boot.py app/
+          python3 -m pip install --target app/packages certifi
+          xcodegen generate
+      - name: Build
+        run: |
+          xcodebuild build -project ios/GaragePocket.xcodeproj -scheme GaragePocket -configuration Release \
+            -destination 'generic/platform=iOS' -derivedDataPath build CODE_SIGNING_ALLOWED=NO
+      - name: Package
+        run: |
+          mkdir Payload
+          cp -R build/Build/Products/Release-iphoneos/GaragePocket.app Payload/
+          zip -qry GaragePocket-unsigned.ipa Payload
+      - uses: actions/upload-artifact@v7
+        with:
+          name: GaragePocket-ipa
+          path: GaragePocket-unsigned.ipa
